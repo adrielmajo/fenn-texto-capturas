@@ -42,15 +42,17 @@ def _prepare(path):
         return path, False
 
 
-def ocr(path, lang="es-ES"):
+def ocr(path, lang=None):
     """Text in the image (lines joined with \\n). Raises RuntimeError on failure."""
+    if lang is None:                      # the Greenshot command: use the plugin's setting
+        lang = _saved_ocr_lang()
     src, tmp = _prepare(path)
     try:
         r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", PS1,
                             src, lang], capture_output=True, timeout=40, creationflags=NO_WINDOW)
         out = r.stdout.decode("utf-8", "replace").replace("\r\n", "\n").strip()
         if r.returncode != 0 and not out:
-            raise RuntimeError(r.stderr.decode("utf-8", "replace").strip()[:300] or "OCR falló")
+            raise RuntimeError(r.stderr.decode("utf-8", "replace").strip()[:300] or "OCR failed")
         return out
     finally:
         if tmp:
@@ -58,6 +60,35 @@ def ocr(path, lang="es-ES"):
                 os.remove(src)
             except OSError:
                 pass
+
+
+DATA = os.path.dirname(INBOX)
+
+
+def _load(name):
+    import json
+    try:
+        with open(os.path.join(DATA, name + ".json"), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def ui_lang():
+    """'en' or 'es': the plugin page's choice, otherwise Windows' display language."""
+    saved = _load("language")
+    if saved in ("en", "es"):
+        return saved
+    import ctypes                          # same rule as i18n.system_lang (no fenn import here)
+    try:
+        return "es" if (ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF) == 0x0A else "en"
+    except Exception:
+        return "en"
+
+
+def _saved_ocr_lang():
+    cfg = _load("config") or {}
+    return cfg.get("idioma") or ("en-US" if ui_lang() == "en" else "es-ES")
 
 
 def one_line(text):

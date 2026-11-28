@@ -19,6 +19,7 @@ for _s in (sys.stdin, sys.stdout, sys.stderr):  # Fenn speaks UTF-8 JSON
         _s.reconfigure(encoding="utf-8")
     except Exception:
         pass
+import i18n
 import ocr_core
 import win
 
@@ -31,7 +32,32 @@ app = fenn.Plugin()
 CAPS = os.path.join(app.data_dir, "capturas")
 os.makedirs(CAPS, exist_ok=True)
 os.makedirs(ocr_core.INBOX, exist_ok=True)
-cfg = {"auto_copiar": False, "idioma": "es-ES", **(app.load("config", {}) or {})}
+EN = {
+    "Texto copiado al portapapeles.": "Text copied to the clipboard.",
+    "OCR falló: {e}": "OCR failed: {e}",
+    "No encontré texto en la imagen.": "No text found in the image.",
+    "portapapeles": "clipboard",
+    "(sin texto)": "(no text)",
+    "Leyendo…": "Reading…", "Texto de capturas": "Screenshot to Text",
+    "Haz una captura": "Take a screenshot",
+    "Haz una captura (Win+Shift+S, Impr Pant o Greenshot) y su texto aparecerá aquí.":
+        "Take a screenshot (Win+Shift+S, Print Screen or Greenshot) and its text will show up here.",
+    "Ctrl+Alt+O convierte en texto la imagen que tengas copiada.": "Ctrl+Alt+O turns the image on your clipboard into text.",
+    "leyendo…": "reading…", "{n} caracteres": "{n} characters",
+    "No encontré texto.": "No text found.",
+    "Copiar texto": "Copy text", "En una línea": "As one line",
+    "Buscar en Google": "Search on Google", "Abrir la imagen": "Open the image",
+    "Volver a leer": "Read again", "Quitar del historial": "Remove from history",
+    "HISTORIAL": "HISTORY",
+    "Idioma del OCR": "OCR language",
+    "Copiar texto en cada captura": "Copy text on every screenshot",
+    "Idioma de la interfaz": "Interface language",
+    "No hay ninguna imagen copiada.": "There's no image on the clipboard.",
+    "Texto copiado.": "Text copied.", "Copiado en una sola línea.": "Copied as a single line.",
+}
+T = i18n.Lang(app, EN)
+cfg = {"auto_copiar": False, "idioma": "en-US" if i18n.system_lang() == "en" else "es-ES",
+       **(app.load("config", {}) or {})}
 LANGS = [("Español", "es-ES"), ("English", "en-US")]
 MAX = 15
 
@@ -60,7 +86,7 @@ def add_capture(im, src, text=None, copy_after=False):
                 dup["text"] = text
             if copy_after and dup["text"]:
                 win.set_clipboard_text(dup["text"])
-                say("Texto copiado al portapapeles.")
+                say(T("Texto copiado al portapapeles."))
             sel["id"] = dup["id"]
             return dup
     cid = time.strftime("%Y%m%d-%H%M%S") + f"-{int(time.time() * 1000) % 1000:03d}"
@@ -85,16 +111,16 @@ def add_capture(im, src, text=None, copy_after=False):
             item["text"] = ocr_core.ocr(path, cfg["idioma"])
         except Exception as e:
             item["text"] = ""
-            say(f"OCR falló: {e}"[:120], 8)
+            say(T("OCR falló: {e}", e=e)[:120], 8)
         finally:
             busy["n"] -= 1
             item["pending"] = False
     if copy_after or cfg["auto_copiar"]:
         if item["text"]:
             win.set_clipboard_text(item["text"])
-            say("Texto copiado al portapapeles.")
+            say(T("Texto copiado al portapapeles."))
         else:
-            say("No encontré texto en la imagen.")
+            say(T("No encontré texto en la imagen."))
     with lock:
         app.save("historial", hist)
     draw()
@@ -163,7 +189,7 @@ def current():
 
 def first_line(t, n=46):
     s = ocr_core.one_line(t)
-    return (s[: n - 1] + "…") if len(s) > n else (s or "(sin texto)")
+    return (s[: n - 1] + "…") if len(s) > n else (s or T("(sin texto)"))
 
 
 def clock(ts):
@@ -178,8 +204,8 @@ def draw():
     app.tile(fenn.row([
         fenn.icon("text-t", size=26, color="pink" if busy["n"] else "accent", fill=True),
         fenn.column([
-            fenn.text("Leyendo…" if busy["n"] else "Texto de capturas", size="small", color="dim", bold=True),
-            fenn.text(first_line(last["text"], 30) if last else "Haz una captura", wrap=False),
+            fenn.text(T("Leyendo…") if busy["n"] else T("Texto de capturas"), size="small", color="dim", bold=True),
+            fenn.text(first_line(last["text"], 30) if last else T("Haz una captura"), wrap=False),
         ], gap=0),
     ], gap=8, align="center"))
 
@@ -189,9 +215,9 @@ def draw():
     if not cur:
         kids.append(fenn.column([
             fenn.icon("scan", size=40, color="dim"),
-            fenn.text("Haz una captura (Win+Shift+S, Impr Pant o Greenshot) y su texto aparecerá aquí.",
+            fenn.text(T("Haz una captura (Win+Shift+S, Impr Pant o Greenshot) y su texto aparecerá aquí."),
                       color="dim", wrap=True),
-            fenn.text("Ctrl+Alt+O convierte en texto la imagen que tengas copiada.", size="small",
+            fenn.text(T("Ctrl+Alt+O convierte en texto la imagen que tengas copiada."), size="small",
                       color="faint", wrap=True),
         ], align="center", gap=6))
     else:
@@ -200,42 +226,47 @@ def draw():
         kids.append(fenn.row([
             fenn.image(cur["img"], width=int(w * k), height=int(h * k), rounding=8),
         ]))
-        kids.append(fenn.text(f"{cur['src'].upper()} · {clock(cur['ts'])} · "
-                              + ("leyendo…" if cur.get("pending") else f"{len(cur['text'])} caracteres"),
+        kids.append(fenn.text(f"{T(cur['src']).upper()} · {clock(cur['ts'])} · "
+                              + (T("leyendo…") if cur.get("pending") else T("{n} caracteres", n=len(cur['text']))),
                               size="small", color="dim", bold=True))
-        body = cur["text"] if cur["text"] else ("…" if cur.get("pending") else "No encontré texto.")
+        body = cur["text"] if cur["text"] else ("…" if cur.get("pending") else T("No encontré texto."))
         kids.append(fenn.card([fenn.text(body[:1800] + ("…" if len(body) > 1800 else ""), wrap=True,
                                          mono=True, size="small")], padding=10))
         kids.append(fenn.row([
-            fenn.button("copiar", label="Copiar texto", icon="copy", primary=True),
-            fenn.button("linea", label="En una línea", icon="text-align-left"),
-            fenn.button("buscar", icon="magnifying-glass", tooltip="Buscar en Google"),
-            fenn.button("abrir", icon="image", tooltip="Abrir la imagen"),
-            fenn.button("releer", icon="arrow-clockwise", tooltip="Volver a leer"),
+            fenn.button("copiar", label=T("Copiar texto"), icon="copy", primary=True),
+            fenn.button("linea", label=T("En una línea"), icon="text-align-left"),
+            fenn.button("buscar", icon="magnifying-glass", tooltip=T("Buscar en Google")),
+            fenn.button("abrir", icon="image", tooltip=T("Abrir la imagen")),
+            fenn.button("releer", icon="arrow-clockwise", tooltip=T("Volver a leer")),
             fenn.spacer(),
-            fenn.button("borrar", icon="trash", tooltip="Quitar del historial"),
+            fenn.button("borrar", icon="trash", tooltip=T("Quitar del historial")),
         ], align="center", gap=6))
     if len(items) > 1:
-        kids.append(fenn.text("HISTORIAL", size="small", color="dim", bold=True))
+        kids.append(fenn.text(T("HISTORIAL"), size="small", color="dim", bold=True))
         kids.append(fenn.list_view([
-            fenn.item(x["id"], first_line(x["text"], 60) if not x.get("pending") else "leyendo…",
-                      icon="image", trailing=f"{x['src'][:10]} · {clock(x['ts'])}",
+            fenn.item(x["id"], first_line(x["text"], 60) if not x.get("pending") else T("leyendo…"),
+                      icon="image", trailing=f"{T(x['src'])[:10]} · {clock(x['ts'])}",
                       selected=(cur and x["id"] == cur["id"]))
             for x in items]))
     kids.append(fenn.divider())
     kids.append(fenn.row([
+        fenn.text(T("Idioma del OCR"), size="small", color="dim"),
         fenn.chips("idioma", [n for n, _ in LANGS],
                    next((i for i, (_, c) in enumerate(LANGS) if c == cfg["idioma"]), 0)),
         fenn.spacer(),
-        fenn.toggle("auto", cfg["auto_copiar"], label="Copiar texto en cada captura"),
-    ], align="center"))
+        fenn.toggle("auto", cfg["auto_copiar"], label=T("Copiar texto en cada captura")),
+    ], align="center", gap=8))
+    kids.append(fenn.row([
+        fenn.text(T("Idioma de la interfaz"), size="small", color="dim"),
+        T.chips(),
+    ], align="center", gap=8))
     app.page(fenn.column(kids, gap=8, scroll=True))
 
 
 def ocr_clipboard_now():
     im = grab_clipboard()
     if im is None:
-        say("No hay ninguna imagen copiada.")
+        say(T("No hay ninguna imagen copiada."))
         app.show()
         draw()
         return
@@ -260,10 +291,10 @@ def _(e):
         app.save("config", cfg)
     elif i == "copiar" and cur:
         win.set_clipboard_text(cur["text"])
-        say("Texto copiado.")
+        say(T("Texto copiado."))
     elif i == "linea" and cur:
         win.set_clipboard_text(ocr_core.one_line(cur["text"]))
-        say("Copiado en una sola línea.")
+        say(T("Copiado en una sola línea."))
     elif i == "buscar" and cur and cur["text"]:
         app.open("https://www.google.com/search?q=" + urllib.parse.quote(ocr_core.one_line(cur["text"])[:300]))
     elif i == "abrir" and cur:
@@ -276,7 +307,7 @@ def _(e):
             try:
                 c["text"] = ocr_core.ocr(c["img"], cfg["idioma"])
             except Exception as ex:
-                say(f"OCR falló: {ex}"[:120])
+                say(T("OCR falló: {e}", e=ex)[:120])
             busy["n"] -= 1
             c["pending"] = False
             app.save("historial", hist)
@@ -295,6 +326,9 @@ def _(e):
     elif any(x["id"] == i for x in hist):
         sel["id"] = i
     draw()
+
+
+T.on_change(lambda: draw())
 
 
 @app.on_message("page_open")

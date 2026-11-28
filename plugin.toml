@@ -9,4 +9,4 @@ hotkey = "ctrl+alt+KeyO"
 page_size = [580, 520]
 description = "Copies the text from any screenshot using Windows' built-in OCR. Ctrl+Alt+O on a copied image. Works with Greenshot."
 author = "Vice Desk"
-version = "1.0.0"
+version = "1.1.0"

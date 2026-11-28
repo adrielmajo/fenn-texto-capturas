@@ -43,8 +43,9 @@ def toast(title, body, ok=True):
 
 
 def main():
+    en = ocr_core.ui_lang() == "en"
     if len(sys.argv) < 2 or not os.path.exists(sys.argv[1]):
-        toast("OCR", "Greenshot no pasó ninguna imagen.", ok=False)
+        toast("OCR", "Greenshot didn't pass any image." if en else "Greenshot no pasó ninguna imagen.", ok=False)
         return
     src = sys.argv[1]
     os.makedirs(ocr_core.INBOX, exist_ok=True)
@@ -66,9 +67,10 @@ def main():
         win.set_clipboard_text(text)
         lines = text.splitlines()
         preview = "\n".join(lines[:4]) + ("\n…" if len(lines) > 4 else "")
-        toast(f"TEXTO COPIADO · {len(text)} caracteres", preview[:400])
+        toast(f"TEXT COPIED · {len(text)} characters" if en else f"TEXTO COPIADO · {len(text)} caracteres",
+              preview[:400])
     else:
-        toast("OCR", "No encontré texto en la captura.", ok=False)
+        toast("OCR", "No text found in the screenshot." if en else "No encontré texto en la captura.", ok=False)
 
 
 if __name__ == "__main__":
