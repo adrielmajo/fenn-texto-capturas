@@ -1,12 +1,12 @@
 # Texto de capturas: OCR de cada captura (Win+Shift+S, Impr Pant, Greenshot).
 # Ctrl+Alt+O convierte en texto la imagen que tengas copiada.
 id = "vd-ocr"
-name = "Texto de capturas"
+name = "Screenshot to Text"
 icon = "text-t"
 size = "wide"
 run = ["python", "main.py"]
 hotkey = "ctrl+alt+KeyO"
 page_size = [580, 520]
-description = "Lee con el OCR de Windows cada captura que llega al portapapeles y guarda su texto para copiarlo con un clic. Incluye el comando 'Copiar texto (OCR)' para Greenshot, que funciona aunque Fenn esté cerrado."
+description = "Copies the text from any screenshot using Windows' built-in OCR. Ctrl+Alt+O on a copied image. Works with Greenshot."
 author = "Vice Desk"
 version = "1.0.0"
